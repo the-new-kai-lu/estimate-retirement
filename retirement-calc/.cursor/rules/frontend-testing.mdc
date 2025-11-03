@@ -1,0 +1,18 @@
+---
+alwaysApply: false
+---
+
+### File Purpose and Structure
+- Each `.test.yaml` file represents one complete user workflow (a single UX goal)
+- The name of each file should reflect the goal: ie `add_to_cart.yaml` or `homepage_search.yaml`
+- To understand how to create these files, refer to the `examples` subdirectory of `ux_tests`
+    - `TEMPLATE.yaml` is a template format
+    - `homepage_search.yaml` and `add_to_cart.yaml` are example files
+
+### Usage
+- Each file describes the expected steps and output of a single user UX workflow
+- For testing purposes, use these files to construct and execute end-to-end UI testing scripts with the built in browser
+    - There is no need to save the resultant script.
+    - Validate UI state by checking for expected DOM properties after each step.
+    - Validate navigation by asserting the current URL matches expected_url.
+    - Verify content rendering by confirming the presence or structure of expected_content.

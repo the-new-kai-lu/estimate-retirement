@@ -1,0 +1,116 @@
+workflow_id: add_to_cart_from_results
+title: "User adds a product to cart from search results"
+description: "Ensures users can add an item to cart from the search results page and see cart UI update."
+
+labels:
+  product_area: "Cart"
+  priority: P0
+  type: "happy_path"
+
+variables:
+  base_url: "https://shop.example.com"
+  product_query: "wireless headphones"
+
+preconditions:
+  - "User is logged out."
+  - "Cart service and inventory APIs are healthy."
+  - "Product 'wireless headphones' has stock > 0."
+
+steps:
+  - step_id: 1
+    name: "Open search results directly"
+    action: "goto"
+    target:
+      url: "{{base_url}}/search?query=wireless%20headphones"
+    expected_url: "{{base_url}}/search?query=wireless%20headphones"
+    expected_ui:
+      visible:
+        - selector: ".results-grid"
+        - selector: ".product-card"
+      min_count:
+        - selector: ".product-card"
+          count: 1
+
+  - step_id: 2
+    name: "Open first product quick view (optional)"
+    action: "click"
+    target:
+      selector: ".product-card:nth-child(1) .quick-view"
+    expected_ui:
+      visible:
+        - selector: ".quick-view-modal"
+      structure:
+        - selector: ".quick-view-modal img"
+        - selector: ".quick-view-modal .title"
+        - selector: ".quick-view-modal .price"
+
+  - step_id: 3
+    name: "Add to cart"
+    action: "click"
+    target:
+      selector: ".quick-view-modal .add-to-cart, .product-card:nth-child(1) .add-to-cart"
+    expected_ui:
+      visible:
+        - selector: ".cart-icon .badge"
+      attributes:
+        - selector: ".cart-icon .badge"
+          name: "data-count"
+          equals: "1"
+    expected_content:
+      require_text:
+        - selector: ".toast-success"
+          contains: "added to your cart"
+
+  - step_id: 4
+    name: "Open cart drawer"
+    action: "click"
+    target:
+      selector: ".cart-icon"
+    expected_ui:
+      visible:
+        - selector: ".cart-drawer"
+      structure:
+        - selector: ".cart-drawer .line-item:nth-child(1) .title"
+        - selector: ".cart-drawer .line-item:nth-child(1) .price"
+        - selector: ".cart-drawer .subtotal .amount"
+
+  - step_id: 5
+    name: "Proceed to cart page"
+    action: "click"
+    target:
+      selector: ".cart-drawer .view-cart"
+    expected_url: "{{base_url}}/cart"
+    expected_ui:
+      visible:
+        - selector: ".cart-page"
+        - selector: ".checkout-button"
+      require_text:
+        - selector: ".cart-summary .subtotal-label"
+          equals: "Subtotal"
+
+analytics:
+  - name: "AddToCart"
+    provider: "segment"
+    expected_payload_subset:
+      product_id_present: true
+      price_cents_min: 1
+      quantity: 1
+
+edge_cases:
+  - name: "Out of stock variant"
+    mutate:
+      steps_patch:
+        - step_id: 2
+          set_variant_by_text: "Color: Midnight (OOS)"
+    expected_ui:
+      visible:
+        - selector: ".inventory-error"
+      require_text:
+        - selector: ".inventory-error"
+          contains: "Out of stock"
+
+a11y_checks:
+  - rule_set: "wcag2a"
+
+timeouts:
+  default: 15000

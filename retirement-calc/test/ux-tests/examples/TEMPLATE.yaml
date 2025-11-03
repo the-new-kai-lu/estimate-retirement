@@ -1,0 +1,111 @@
+# One file = one user workflow
+workflow_id: your_unique_workflow_id
+title: "Human-readable title"
+description: "What this test proves, in one or two sentences."
+
+labels:
+  product_area: ""
+  priority: P2            # P0/P1/P2/P3
+  type: "happy_path"      # happy_path | edge_case | regression | accessibility
+
+variables:                # Optional, for reuse in steps
+  base_url: "https://example.com"
+  product_query: "wireless headphones"
+
+preconditions:
+  - "User is not authenticated."
+  - "Feature flag 'new_search' is ON."
+  - "Landing page '/' is reachable."
+
+postconditions:           # Optional: state to verify after the last step
+  - "No console errors of type 'SEVERE'."
+
+steps:
+  - step_id: 1
+    name: "Open homepage"
+    action: "goto"                     # goto | click | type_text | press | select | hover | wait_for | assert | scroll | upload | extract
+    target:
+      url: "{{base_url}}/"
+    expected_url: "{{base_url}}/"
+    expected_ui:
+      visible:
+        - selector: "header .logo"
+        - selector: "#search-bar"
+      accessibility:
+        focus_order:
+          - "#search-bar"              # Optional: asserts focus order after tabbing
+    diagnostics:                       # Optional: aid debugging
+      screenshot: true
+      capture_console: "error"         # error | warn | all | none
+
+  - step_id: 2
+    name: "Focus search bar"
+    action: "click"
+    target:
+      selector: "#search-bar"
+    expected_ui:
+      classes_include:
+        - selector: "#search-bar"
+          class_regex: ".*focused.*"
+      attributes:
+        - selector: "#search-bar"
+          name: "aria-expanded"
+          equals: "true"
+
+  - step_id: 3
+    name: "Type query"
+    action: "type_text"
+    target:
+      selector: "#search-bar"
+    user_input: "{{product_query}}"
+    expected_ui:
+      value_equals:
+        - selector: "#search-bar"
+          value: "{{product_query}}"
+
+  - step_id: 4
+    name: "Submit search"
+    action: "press"                    # or click on a submit button
+    target:
+      selector: "#search-bar"
+      key: "Enter"
+    expected_url_regex: ".*/search\\?query=.*"
+    expected_ui:
+      visible:
+        - selector: ".results-grid"
+      not_visible:
+        - selector: ".loading"         # if using spinners
+    expected_content:
+      min_count:
+        - selector: ".product-card"
+          count: 1
+      structure:
+        - selector: ".product-card:nth-child(1) img"
+        - selector: ".product-card:nth-child(1) .title"
+        - selector: ".product-card:nth-child(1) .price"
+
+analytics:                 # Optional: assert emitted tracking events
+  - name: "SearchPerformed"
+    provider: "segment"
+    expected_payload_subset:
+      query: "{{product_query}}"
+      results_count_at_least: 1
+
+edge_cases:               # Optional: quick variations the agent may fan out to run
+  - name: "Empty query"
+    mutate:
+      variables:
+        product_query: ""
+    expect_fail_step_id: 4
+    expected_ui:
+      visible:
+        - selector: ".search-error"
+
+a11y_checks:              # Optional: WCAG-focused checks
+  - rule_set: "wcag2a"
+  - rule_set: "wcag2aa"
+
+timeouts:                 # Optional: global/per-step overrides (ms)
+  default: 10000
+  per_step:
+    "4": 20000

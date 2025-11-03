@@ -1,0 +1,109 @@
+workflow_id: homepage_search
+title: "User searches for an item from the homepage"
+description: "Validates that users can find products via the homepage search bar and see relevant results."
+
+labels:
+  product_area: "Search"
+  priority: P1
+  type: "happy_path"
+
+variables:
+  base_url: "https://shop.example.com"
+  product_query: "wireless headphones"
+
+preconditions:
+  - "User is on a desktop viewport ≥ 1280px width."
+  - "Search service is healthy (HTTP 200 on /api/search/health)."
+  - "User is logged out."
+
+steps:
+  - step_id: 1
+    name: "Open homepage"
+    action: "goto"
+    target:
+      url: "{{base_url}}/"
+    expected_url: "{{base_url}}/"
+    expected_ui:
+      visible:
+        - selector: "header .logo"
+        - selector: "#search-bar"
+      attributes:
+        - selector: "#search-bar"
+          name: "placeholder"
+          equals: "Search products…"
+    diagnostics:
+      screenshot: true
+      capture_console: "error"
+
+  - step_id: 2
+    name: "Focus search bar"
+    action: "click"
+    target:
+      selector: "#search-bar"
+    expected_ui:
+      classes_include:
+        - selector: "#search-bar"
+          class_regex: ".*focused.*"
+
+  - step_id: 3
+    name: "Type query"
+    action: "type_text"
+    target:
+      selector: "#search-bar"
+    user_input: "{{product_query}}"
+    expected_ui:
+      value_equals:
+        - selector: "#search-bar"
+          value: "{{product_query}}"
+
+  - step_id: 4
+    name: "Submit search"
+    action: "press"
+    target:
+      selector: "#search-bar"
+      key: "Enter"
+    expected_url: "{{base_url}}/search?query=wireless%20headphones"
+    expected_ui:
+      visible:
+        - selector: ".results-grid"
+      not_visible:
+        - selector: ".loading"
+    expected_content:
+      min_count:
+        - selector: ".product-card"
+          count: 1
+      require_text:
+        - selector: ".results-summary"
+          contains: "results for"
+      structure:
+        - selector: ".product-card:nth-child(1) img"
+        - selector: ".product-card:nth-child(1) .title"
+        - selector: ".product-card:nth-child(1) .price"
+
+analytics:
+  - name: "SearchPerformed"
+    provider: "segment"
+    expected_payload_subset:
+      query: "wireless headphones"
+      origin: "homepage"
+
+edge_cases:
+  - name: "Empty query shows validation"
+    mutate:
+      variables:
+        product_query: ""
+    expect_fail_step_id: 4
+    expected_ui:
+      visible:
+        - selector: ".search-error"
+      require_text:
+        - selector: ".search-error"
+          equals: "Please enter a search term."
+
+a11y_checks:
+  - rule_set: "wcag2aa"
+
+timeouts:
+  default: 12000
+  per_step:
+    "4": 20000
